@@ -75,6 +75,7 @@
 extern unsigned int monitor_temp;
 
 extern char hostname[];
+extern bool nvml_initialized;
 extern thread_local unsigned int gpu_idx;
 extern unsigned int verbose;
 extern unsigned int interactive;
@@ -171,10 +172,10 @@ extern void get_driver_info(char* info, unsigned int len);
     throw std::runtime_error(sstr.str());                                           \
     }}
 
-#define NVML_CHECK_NO_EXCEP(cmd) {nvmlReturn_t returnVal = cmd; if(returnVal!=NVML_SUCCESS){{ \
+#define NVML_CHECK_NO_EXCEP(cmd) {nvmlReturn_t returnVal = cmd; if(returnVal!=NVML_SUCCESS){ \
     std::cerr << "[NVML] Error: '" << nvmlErrorString(returnVal)                    \
               << "' in <" << __FILE__ << ">:" << __LINE__                           \
-              << std::endl                                                          \
+              << std::endl;                                                         \
     }}
 #endif
 

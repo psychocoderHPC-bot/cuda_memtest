@@ -65,6 +65,7 @@ unsigned int num_passes = 0;
 unsigned int healthy_threads = 0;
 unsigned int disable_serial_number = 0;
 thread_local unsigned int gpu_idx;
+bool nvml_initialized = false;
 char driver_info[MAX_STR_LEN];
 
 std::mutex mutex;
@@ -512,6 +513,19 @@ main(int argc, char** argv)
 	fprintf(stderr, "Error: max number of GPUs (%d) exceeded: %d\n", MAX_NUM_GPUS, num_gpus);
         exit(ERR_GENERAL);
     }
+#if (ENABLE_NVML==1)
+    {
+	nvmlReturn_t nvmlRet = nvmlInit();
+	if (nvmlRet == NVML_SUCCESS){
+	    nvml_initialized = true;
+	}else{
+	    fprintf(stderr, "WARNING: NVML initialization failed: %s\n", nvmlErrorString(nvmlRet));
+	    fprintf(stderr, "WARNING: temperature monitoring and NVML queries are disabled\n");
+	    monitor_temp = 0;
+	}
+    }
+#endif
+
     std::thread temp_pid;
     if (monitor_temp){
 	active_update_temperature = 1;
@@ -522,10 +536,6 @@ main(int argc, char** argv)
 	    exit(ERR_GENERAL);
 	}
     }
-
-#if (ENABLE_NVML==1)
-    NVML_CHECK(nvmlInit());
-#endif
 
     arg_t args[MAX_NUM_GPUS];
     std::thread pid[MAX_NUM_GPUS];
