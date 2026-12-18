@@ -39,6 +39,7 @@
  */
 
 #include "cuda_memtest.h"
+#include "cuda_memtest_api.h"
 #include "misc.h"
 #include <pthread.h>
 #include <cstdio>
@@ -269,7 +270,7 @@ usage(char** argv)
 
 
 int
-main(int argc, char** argv)
+cuda_memtest_run(int argc, char** argv)
 {
     int i;
     useMappedMemory=false;

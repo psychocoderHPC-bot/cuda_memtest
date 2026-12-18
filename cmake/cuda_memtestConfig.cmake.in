@@ -1,0 +1,13 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+find_dependency(Threads)
+
+if("@CUDA_MEMTEST_BACKEND@" STREQUAL "cuda")
+    find_dependency(CUDAToolkit)
+elseif("@CUDA_MEMTEST_BACKEND@" STREQUAL "hip")
+    find_dependency(hip)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/cuda_memtestTargets.cmake")
