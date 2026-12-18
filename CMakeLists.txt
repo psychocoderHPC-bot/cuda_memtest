@@ -22,6 +22,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 ################################################################################
 # Options
@@ -134,26 +135,41 @@ endfunction()
 ################################################################################
 
 if(NOT CUDA_MEMTEST_BACKEND STREQUAL "none")
-    if(CUDA_MEMTEST_BACKEND STREQUAL "cuda")
-        set_source_files_properties(tests.cpp cuda_memtest.cpp misc.cpp PROPERTIES LANGUAGE CUDA)
-    elseif(CUDA_MEMTEST_BACKEND STREQUAL "hip")
-        set_source_files_properties(tests.cpp cuda_memtest.cpp misc.cpp PROPERTIES LANGUAGE HIP)
-    endif()
-
-    add_executable(cuda_memtest
+    set(_cuda_memtest_library_sources
         tests.cpp
         misc.cpp
         cuda_memtest.cpp)
 
+    if(CUDA_MEMTEST_BACKEND STREQUAL "cuda")
+        set_source_files_properties(
+            ${_cuda_memtest_library_sources} cuda_memtest_cli.cpp
+            PROPERTIES LANGUAGE CUDA)
+    elseif(CUDA_MEMTEST_BACKEND STREQUAL "hip")
+        set_source_files_properties(
+            ${_cuda_memtest_library_sources} cuda_memtest_cli.cpp
+            PROPERTIES LANGUAGE HIP)
+    endif()
+
+    add_library(cuda_memtest ${_cuda_memtest_library_sources})
     cuda_memtest_configure_target(cuda_memtest)
 
+    add_executable(cuda_memtest_cli cuda_memtest_cli.cpp)
+    set_target_properties(cuda_memtest_cli PROPERTIES OUTPUT_NAME cuda_memtest)
+    cuda_memtest_configure_target(cuda_memtest_cli)
+
+    target_include_directories(cuda_memtest PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+
+    target_link_libraries(cuda_memtest_cli PRIVATE cuda_memtest)
+
     if(CUDA_MEMTEST_BACKEND STREQUAL "cuda")
-        set_target_properties(cuda_memtest PROPERTIES
+        set_target_properties(cuda_memtest cuda_memtest_cli PROPERTIES
             CUDA_STANDARD 17
             CUDA_STANDARD_REQUIRED ON
             CUDA_EXTENSIONS OFF)
 
-        target_link_libraries(cuda_memtest PRIVATE
+        target_link_libraries(cuda_memtest PUBLIC
             CUDA::cudart
             CUDA::cuda_driver)
 
@@ -178,12 +194,12 @@ if(NOT CUDA_MEMTEST_BACKEND STREQUAL "none")
                 $<$<COMPILE_LANGUAGE:CUDA>:-Xcuda-ptxas=-v>)
         endif()
     else()
-        set_target_properties(cuda_memtest PROPERTIES
+        set_target_properties(cuda_memtest cuda_memtest_cli PROPERTIES
             HIP_STANDARD 17
             HIP_STANDARD_REQUIRED ON
             HIP_EXTENSIONS OFF)
 
-        target_link_libraries(cuda_memtest PRIVATE
+        target_link_libraries(cuda_memtest PUBLIC
             hip::host
             hip::device)
 
@@ -192,7 +208,7 @@ if(NOT CUDA_MEMTEST_BACKEND STREQUAL "none")
             ENABLE_NVML=0)
     endif()
 
-    target_link_libraries(cuda_memtest PRIVATE Threads::Threads)
+    target_link_libraries(cuda_memtest PUBLIC Threads::Threads)
 endif()
 
 ################################################################################
@@ -217,15 +233,43 @@ endif()
 # Install
 ################################################################################
 
-set(_cuda_memtest_install_targets)
-if(TARGET cuda_memtest)
-    list(APPEND _cuda_memtest_install_targets cuda_memtest)
-endif()
-if(TARGET ocl_memtest)
-    list(APPEND _cuda_memtest_install_targets ocl_memtest)
+if(TARGET cuda_memtest_cli)
+    install(TARGETS cuda_memtest_cli
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 endif()
 
-if(_cuda_memtest_install_targets)
-    install(TARGETS ${_cuda_memtest_install_targets}
+if(TARGET ocl_memtest)
+    install(TARGETS ocl_memtest
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
+if(TARGET cuda_memtest)
+    install(TARGETS cuda_memtest
+        EXPORT cuda_memtestTargets
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
+    install(FILES cuda_memtest_api.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+
+    install(EXPORT cuda_memtestTargets
+        FILE cuda_memtestTargets.cmake
+        NAMESPACE cuda_memtest::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cuda_memtest)
+
+    configure_package_config_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/cmake/cuda_memtestConfig.cmake.in
+        ${CMAKE_CURRENT_BINARY_DIR}/cuda_memtestConfig.cmake
+        INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cuda_memtest)
+
+    write_basic_package_version_file(
+        ${CMAKE_CURRENT_BINARY_DIR}/cuda_memtestConfigVersion.cmake
+        VERSION ${PROJECT_VERSION}
+        COMPATIBILITY SameMajorVersion)
+
+    install(FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/cuda_memtestConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/cuda_memtestConfigVersion.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/cuda_memtest)
 endif()

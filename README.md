@@ -84,6 +84,50 @@ cmake --build build -j
 
 We also provide the package `cuda-memtest` in the [Spack package manager](https://spack.io) .
 
+### Use as a library
+
+The test implementation is built as a library target named `cuda_memtest`; the
+command-line executable is a thin `main` that calls the same public entry point
+and still produces the `cuda_memtest` binary. The public C/C++ header is
+`cuda_memtest_api.h`:
+
+```c
+#include <cuda_memtest_api.h>
+
+int main(int argc, char** argv)
+{
+    return cuda_memtest_run(argc, argv);
+}
+```
+
+`cuda_memtest_run(argc, argv)` accepts the same arguments as the executable
+(`argv[0]` is used in usage output), blocks until the run finishes, and returns
+0 on success. It is declared `extern "C"` so C and C++ callers can link it.
+
+With CMake, use the target in-tree after `add_subdirectory(cuda_memtest)`:
+
+```cmake
+target_link_libraries(my_app PRIVATE cuda_memtest)
+```
+
+or install cuda_memtest and use the exported package:
+
+```cmake
+find_package(cuda_memtest CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE cuda_memtest::cuda_memtest)
+```
+
+Limitations:
+
+* The implementation uses process-global option state and mutates the built-in
+  test table. Call `cuda_memtest_run` at most once per process and never
+  concurrently with other cuda_memtest calls.
+* Invalid options, `--help`, missing devices and several runtime errors call
+  `exit()` internally (matching the command-line executable). The API cannot
+  be used where process termination must be avoided or caught.
+* Test failures do not change the return value unless `--exit_on_error` is
+  passed; that option terminates the process as in the executable.
+
 ### Run
 
 ```
