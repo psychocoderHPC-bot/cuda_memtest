@@ -9,6 +9,23 @@ This is a fork of the original, yet long-time unmaintained project at https://so
 After our fork in 2013 (v1.2.3), we primarily focused on support for newer CUDA versions and support of newer Nvidia hardware.
 Pull-requests maintaining the OpenCL versions are nevertheless still welcome.
 
+## Releases
+
+Release tags follow `v<major>.<minor>.<patch>-crp`, for example `v1.2.4-crp`; the `-crp` suffix marks releases from this fork.
+The version is declared in three places and must agree before tagging:
+
+* `cuda_memtest.h` (`VERSION`)
+* `CMakeLists.txt` (`project(... VERSION ...)`)
+* `RELEASE` (first line)
+
+Pushing a matching tag runs `.github/workflows/release.yml`, which verifies those three declarations and creates a GitHub Release with generated release notes and source archives.
+To publish a release, create and push an annotated tag from `dev`:
+
+```bash
+git tag -a v1.2.4-crp -m "cuda_memtest 1.2.4-crp"
+git push origin v1.2.4-crp
+```
+
 ## License
 
 Illinois Open Source License
